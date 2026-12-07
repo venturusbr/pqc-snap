@@ -5,7 +5,7 @@
 [![Yarn](https://img.shields.io/badge/Yarn-3.2.1-blue.svg)](https://yarnpkg.com/)
 [![MetaMask Snaps](https://img.shields.io/badge/MetaMask%20Snaps-SDK%20v10.3-orange.svg)](https://docs.metamask.io/snaps/)
 
-**PQC-SNAP** é um [MetaMask Snap](https://metamask.io/snaps/) (acompanhado de um dApp simples em Gatsby) que adiciona suporte a **Criptografia Pós-Quântica (PQC)** e **Assinaturas Híbridas** no MetaMask Flask para redes **Hyperledger Besu PQC**.
+**PQC-SNAP** é um [MetaMask Snap](https://metamask.io/snaps/) (acompanhado de um dApp simples em Gatsby) que adiciona suporte a **Criptografia Pós-Quântica (PQC)** e **Assinaturas Híbridas** no MetaMask Flask para redes **Besu PQC**.
 
 Com ele é possível derivar contas com **ML-DSA-44**, **Falcon-512**, **Híbridas (ECDSA + PQC)** e **ECDSA clássica (BIP-44)**, assinar envelopes flexíveis (`0x41`, `0x42`, `0x44`) e clássicos (`0x00`, `0x01`, `0x02`), e inspecionar bytes, gas e recibos diretamente nos **Logs do Snap**.
 
@@ -21,7 +21,7 @@ Para não precisar construir uma carteira ou um navegador inteiro do zero, usamo
 
 ---
 
-## 🧩 Arquitetura: Site (dApp), MetaMask e Snap
+## Arquitetura: Site (dApp), MetaMask e Snap
 
 Para manter a segurança, o trabalho fica dividido em quatro partes:
 
@@ -40,7 +40,7 @@ Em resumo: o site só faz o pedido; quem guarda o segredo e pede o seu "OK" na t
 
 ---
 
-## 🔑 A Frase de 24 Palavras e o Algoritmo de Grover
+## A Frase de 24 Palavras e o Algoritmo de Grover
 
 ### A frase de recuperação
 Em vez de uma senha curta que a gente esquece ou que alguém pode adivinhar, a carteira gera uma sequência de **24 palavras comuns** seguindo o padrão **BIP-39** (*Bitcoin Improvement Proposal 39*, ou Proposta de Melhoria do Bitcoin nº 39). Pense nela como a chave-mestra de um cofre: se você trocar de computador, basta digitar essas 24 palavras para recuperar todas as suas contas.
@@ -61,7 +61,7 @@ Usar 24 palavras dobra a proteção inicial justamente para garantir que, mesmo 
 
 ---
 
-## 📦 As 4 Transações e as Assinaturas Implementadas
+## As 4 Transações e as Assinaturas Implementadas
 
 No Besu PQC, chamamos as transações de **flexíveis** porque o formato delas aceita vários algoritmos de assinatura diferentes — clássicos, pós-quânticos ou híbridos — sem prender a rede a um único padrão.
 
@@ -87,7 +87,7 @@ Na fase de transição para o mundo quântico, o modo híbrido dá uma seguranç
 
 ---
 
-## 🔍 Cada Transação na Prática
+## Cada Transação na Prática
 
 ### 1. Transação `0x42` — Transferência Pós-Quântica Padrão (`EIP-1559`)
 A `0x42` é como o **"PIX" da rede pós-quântica**: serve para mandar valores ou chamar contratos no dia a dia, com a taxa calculada automaticamente e protegida contra computadores quânticos.
@@ -166,16 +166,16 @@ O comando `yarn start` sobe os dois serviços em paralelo:
 Dentro da Home Page do **PQC Account** no MetaMask Flask:
 
 1. **Configurar o nó Besu (opcional se não for `http://localhost:8545`):**
-   - No menu principal, seção **🌐 Configurar IP**, informe a URL do nó e clique em **💾 Salvar IP da Rede**.
-   - Para confirmar que o nó responde aos algoritmos pós-quânticos, abra **🌐 3. DSAs Suportados na Rede (Besu)** e clique em **🔍 Consultar DSAs Suportados**.
+   - No menu principal, seção **Configurar IP**, informe a URL do nó e clique em **Salvar IP da Rede**.
+   - Para confirmar que o nó responde aos algoritmos pós-quânticos, abra **3. DSAs Suportados na Rede (Besu)** e clique em **🔍 Consultar DSAs Suportados**.
 2. **Inicializar a frase de recuperação (24 palavras):**
    - Acesse **➕ 2. Gerar / Backup / Adicionar Contas**.
-   - Clique em **🔑 Gerar Nova Frase (24 palavras)** (anote a frase) ou **📥 Importar Frase Existente**.
+   - Clique em **Gerar Nova Frase (24 palavras)** (anote a frase) ou **Importar Frase Existente**.
 3. **Derivar contas de teste:**
-   - Na mesma aba, derive pelo menos uma conta PQC/híbrida — por exemplo **➕ Derivar Conta Híbrida (ECDSA + ML-DSA)** ou **➕ Derivar Conta Híbrida (ECDSA + Falcon-512)** — e, se quiser comparar custos de gas/bytes na demonstração, derive também **⚙️ Derivar Conta Clássica Padrão (ECDSA BIP-44)**.
+   - Na mesma aba, derive pelo menos uma conta PQC/híbrida — por exemplo **Derivar Conta Híbrida (ECDSA + ML-DSA)** ou **➕ Derivar Conta Híbrida (ECDSA + Falcon-512)** — e, se quiser comparar custos de gas/bytes na demonstração, derive também **⚙️ Derivar Conta Clássica Padrão (ECDSA BIP-44)**.
 4. **Abastecer a conta com ETH de teste:**
-   - Abra **📋 1. Informações da Conta & Saldos**, copie o **Endereço Ethereum** da conta derivada e envie ETH de teste a partir de uma conta pré-financiada do seu nó Besu.
-   - Clique em **🔄 Consultar / Atualizar Saldos** para confirmar o saldo (ou clique em **🔄 Atualizar** no dApp em `http://localhost:8000`).
+   - Abra **1. Informações da Conta & Saldos**, copie o **Endereço Ethereum** da conta derivada e envie ETH de teste a partir de uma conta pré-financiada do seu nó Besu.
+   - Clique em **Consultar / Atualizar Saldos** para confirmar o saldo (ou clique em **Atualizar** no dApp em `http://localhost:8000`).
 
 ---
 
@@ -240,33 +240,33 @@ contract DemoCounter {
 
 Ideal para mostrar a integração entre um site/dApp comum e a carteira PQC:
 
-1. Em `http://localhost:8000`, clique em **🔄 Atualizar** no card **Conta PQC Ativa** para exibir a conta criada no Snap e o saldo no Besu.
-2. Em **⚡ Transferência Rápida (ETH)**, informe um **Endereço de Destino** (ou deixe em branco para auto-envio) e um **Valor em ETH** (ex: `0.001`).
-3. Clique em **🚀 Assinar e Enviar**.
+1. Em `http://localhost:8000`, clique em **Atualizar** no card **Conta PQC Ativa** para exibir a conta criada no Snap e o saldo no Besu.
+2. Em **Transferência Rápida (ETH)**, informe um **Endereço de Destino** (ou deixe em branco para auto-envio) e um **Valor em ETH** (ex: `0.001`).
+3. Clique em **Assinar e Enviar**.
 4. Aprove o popup de confirmação do MetaMask Flask (o dApp envia automaticamente com envelope `0x42` para contas PQC/híbridas ou `0x02` para ECDSA clássica).
-5. Confira o hash retornado e abra a aba **🕵️ 6. Logs e Inspetor de Transações** no Snap para ver a telemetria completa.
+5. Confira o hash retornado e abra a aba **6. Logs e Inspetor de Transações** no Snap para ver a telemetria completa.
 
 ### Teste 2 — Transação PQC (`0x42`) e comparação com Clássica (`0x02` / `0x00`)
 
-Dentro do Snap (**Snaps → PQC Account → ⚡ 4. Fazer Transações PQC**):
+Dentro do Snap (**Snaps → PQC Account → 4. Fazer Transações PQC**):
 
 1. Selecione a **Conta Remetente** (ex: Híbrida `ECDSA + ML-DSA-44` ou `Falcon-512`).
 2. Escolha o **Tipo de Transação**: `Flexible EIP-1559 (0x42)`.
 3. Preencha o destinatário (ou deixe vazio para auto-envio) e o valor em ETH.
-4. Clique em **🚀 Assinar e Transmitir (0x42)** e confirme no diálogo do MetaMask.
+4. Clique em **Assinar e Transmitir (0x42)** e confirme no diálogo do MetaMask.
 5. *(Para demonstrar a diferença de tamanho e gas)* Repita selecionando uma conta **ECDSA Clássica** com `EIP-1559 Dynamic Fee (0x02)` e compare os dois registros na aba de Logs.
 
 ### Teste 3 — Flexible Access List (`0x41`) com `DemoCounter`
 
-Dentro do Snap (**📑 5. Contratos, Delegação e Blob**):
+Dentro do Snap (**5. Contratos, Delegação e Blob**):
 
-1. Em **🎯 Contrato Alvo**, cole o endereço do `DemoCounter` recém-implantado e clique em **💾 Definir Contrato**.
-2. Clique em **🔢 Consultar Contador (`counter()`)** — o valor inicial exibido será `0`.
-3. Na seção **🚀 Transação 0x41 (Flexible Access List)**, confira o calldata `0xd09de08a` (`increment()`) e clique em **🚀 Transmitir Transação 0x41**.
+1. Em **Contrato Alvo**, cole o endereço do `DemoCounter` recém-implantado e clique em ** Definir Contrato**.
+2. Clique em **Consultar Contador (`counter()`)** — o valor inicial exibido será `0`.
+3. Na seção ** Transação 0x41 (Flexible Access List)**, confira o calldata `0xd09de08a` (`increment()`) e clique em **🚀 Transmitir Transação 0x41**.
 4. Observe no diálogo de confirmação e no resultado:
    - O Snap consulta `eth_createAccessList` no Besu antes da assinatura.
    - A **Access List Utilizada** mostra o endereço do contrato e os storage keys aquecidos (slot `0` do `counter` e slot do `userCalls[msg.sender]`).
-5. Clique novamente em **🔢 Consultar Contador (`counter()`)** para confirmar que o contador subiu para `1`.
+5. Clique novamente em **Consultar Contador (`counter()`)** para confirmar que o contador subiu para `1`.
 
 ### Teste 4 — Flexible Code Delegation (`0x44` / EIP-7702) e Revogação
 
@@ -291,7 +291,7 @@ Abra ** 6. Logs e Inspetor de Transações** no Snap:
 
 ---
 
-## 🏗️ Arquitetura do Repositório
+## Arquitetura do Repositório
 
 ```text
 PQC-SNAP/
