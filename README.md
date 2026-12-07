@@ -1,17 +1,117 @@
-# 🛡️ PQC-SNAP: Carteira Pós-Quântica para MetaMask (Besu)
+# PQC-SNAP: Carteira Pós-Quântica para MetaMask (Besu)
 
 [![License](https://img.shields.io/badge/License-Apache%202.0%20%7C%20MIT--0-blue.svg)](LICENSE.APACHE2)
 [![Node](https://img.shields.io/badge/Node-%3E%3D18.6.0-green.svg)](https://nodejs.org/)
 [![Yarn](https://img.shields.io/badge/Yarn-3.2.1-blue.svg)](https://yarnpkg.com/)
 [![MetaMask Snaps](https://img.shields.io/badge/MetaMask%20Snaps-SDK%20v10.3-orange.svg)](https://docs.metamask.io/snaps/)
 
-**PQC-SNAP** é um [MetaMask Snap](https://metamask.io/snaps/) (acompanhado de um dApp simples em Gatsby) que adiciona suporte a **Criptografia Pós-Quântica (PQC)** e **Assinaturas Híbridas** no MetaMask Flask para redes **Besu PQC**.
+**PQC-SNAP** é um [MetaMask Snap](https://metamask.io/snaps/) (acompanhado de um dApp simples em Gatsby) que adiciona suporte a **Criptografia Pós-Quântica (PQC)** e **Assinaturas Híbridas** no MetaMask Flask para redes **Hyperledger Besu PQC**.
 
 Com ele é possível derivar contas com **ML-DSA-44**, **Falcon-512**, **Híbridas (ECDSA + PQC)** e **ECDSA clássica (BIP-44)**, assinar envelopes flexíveis (`0x41`, `0x42`, `0x44`) e clássicos (`0x00`, `0x01`, `0x02`), e inspecionar bytes, gas e recibos diretamente nos **Logs do Snap**.
 
 ---
 
-## 🔐 Algoritmos Suportados e Gas Base (Besu PR #55)
+## O que é o MetaMask: o que faz hoje e o que mudou
+
+O **MetaMask** funciona como uma carteira digital direto no navegador. Em vez de deixar suas senhas ou dinheiro na mão de um banco, ele guarda suas chaves secretas no próprio aparelho e sempre pede a sua confirmação na tela antes de enviar qualquer valor.
+
+Hoje, o MetaMask tradicional usa um tipo de assinatura chamada **ECDSA** (*Elliptic Curve Digital Signature Algorithm*, ou Algoritmo de Assinatura Digital de Curva Elíptica) e só entende os formatos comuns de transação do Ethereum (`0x00`, `0x01`, `0x02` e `0x04`). Esse modelo é bem seguro contra computadores comuns, mas um computador quântico grande o bastante no futuro conseguiria quebrar a matemática por trás dele.
+
+Para não precisar construir uma carteira ou um navegador inteiro do zero, usamos um **Snap**: um plugin oficial que roda isolado dentro do **MetaMask Flask** (a versão de testes do MetaMask que libera recursos novos). Com o **PQC-SNAP**, a carteira passa a assinar usando **Criptografia Pós-Quântica (`PQC`)** e também no modo **Híbrido**, que junta a assinatura clássica com a pós-quântica. Tudo isso conversando com o **Hyperledger Besu**, uma plataforma de blockchain corporativa preparada para aceitar esses novos formatos.
+
+---
+
+## 🧩 Arquitetura: Site (dApp), MetaMask e Snap
+
+Para manter a segurança, o trabalho fica dividido em quatro partes:
+
+```mermaid
+flowchart LR
+    A["1. Site (dApp)<br/>Interface web"] -->|Faz pedido| B["2. MetaMask Flask<br/>Ambiente seguro + popups"]
+    B -->|Aciona plugin| C["3. PQC Snap<br/>Guarda frase e assina"]
+    C -->|Envia transação| D["4. Rede Besu<br/>Valida e grava no bloco"]
+```
+
+Tudo começa no **Site (`dApp`)** — sigla para Aplicativo Descentralizado. Ele é só a vitrine na web onde você clica para consultar o saldo ou iniciar uma transferência. O site nunca vê a sua frase secreta nem as suas chaves.
+
+Quem faz a ponte é o **MetaMask Flask**, que funciona como o "sistema operacional" dessa operação: isola o plugin em uma área protegida e abre os avisos na tela para você aprovar ou recusar. O cérebro da carteira é o **PQC Snap**, que guarda a frase secreta cifrada no cofre do MetaMask, cria as chaves na hora certa, monta a transação e faz a assinatura. Por fim, a **Rede Hyperledger Besu** confere se a assinatura pós-quântica é válida e grava tudo no bloco.
+
+Em resumo: o site só faz o pedido; quem guarda o segredo e pede o seu "OK" na tela é o conjunto MetaMask + Snap.
+
+---
+
+## 🔑 A Frase de 24 Palavras e o Algoritmo de Grover
+
+### A frase de recuperação
+Em vez de uma senha curta que a gente esquece ou que alguém pode adivinhar, a carteira gera uma sequência de **24 palavras comuns** seguindo o padrão **BIP-39** (*Bitcoin Improvement Proposal 39*, ou Proposta de Melhoria do Bitcoin nº 39). Pense nela como a chave-mestra de um cofre: se você trocar de computador, basta digitar essas 24 palavras para recuperar todas as suas contas.
+
+Aqui no PQC-SNAP, tomamos dois cuidados extras com essa frase:
+- Só as 24 palavras ficam salvas (e cifradas dentro do MetaMask). As chaves privadas não ficam gravadas nas contas: elas são geradas na memória só na hora de assinar e apagadas logo em seguida.
+- As contas clássicas (`ECDSA`) e as pós-quânticas (`PQC` e `Híbridas`) nascem dessa mesma frase, mas por caminhos totalmente separados. Se um dia a chave clássica for quebrada, a pós-quântica continua protegida.
+
+### Por que 24 palavras e não 12?
+É aqui que entra o **Algoritmo de Grover**, uma técnica para computadores quânticos que acelera muito a busca por tentativa e erro. Na prática, ele corta pela metade a força efetiva (medida em bits) de uma chave secreta.
+
+| Tamanho da frase | Segurança hoje (computador comum) | Segurança com Algoritmo de Grover (quântico) | Como fica no futuro |
+| :--- | :--- | :--- | :--- |
+| **12 palavras** | `128 bits` | **`64 bits`** | Fraco (vulnerável a ataques) |
+| **24 palavras** | `256 bits` | **`128 bits`** | **Seguro** (mantém o padrão atual) |
+
+Usar 24 palavras dobra a proteção inicial justamente para garantir que, mesmo com computadores quânticos usando o algoritmo de Grover, a carteira continue com os mesmos 128 bits de segurança que usamos hoje.
+
+---
+
+## 📦 As 4 Transações e as Assinaturas Implementadas
+
+No Besu PQC, chamamos as transações de **flexíveis** porque o formato delas aceita vários algoritmos de assinatura diferentes — clássicos, pós-quânticos ou híbridos — sem prender a rede a um único padrão.
+
+### As transações suportadas
+
+| Tipo / Envelope | Nome | Origem | O que faz na prática |
+| :--- | :--- | :--- | :--- |
+| **`0x42`** | **Flexible EIP-1559** | *EIP-1559* (taxa dinâmica) | Transferência comum do dia a dia, com taxa calculada automaticamente. |
+| **`0x41`** | **Flexible Access List** | *EIP-2930* (lista de acesso) | Avisa antes quais contratos e dados vai tocar, deixando o custo mais previsível. |
+| **`0x44`** | **Flexible Code Delegation** | *EIP-7702* (delegação de código) | Empresta funções de um contrato inteligente para uma conta comum. |
+| **`Blob` (`0x03`)** | **Blob Transaction** | *EIP-4844* (dados em massa) | Envia pacotes grandes e temporários de dados pagando menos (via *relayer*). |
+
+*(**EIP** significa *Ethereum Improvement Proposal*, ou Proposta de Melhoria do Ethereum, que é o catálogo oficial de padrões da rede.)*
+
+### As 5 assinaturas disponíveis
+- **ECDSA Clássica (`secp256k1`):** a assinatura tradicional de hoje (`65 bytes`).
+- **Falcon-512:** assinatura pós-quântica pura e bem compacta (`~666 bytes`).
+- **ML-DSA-44:** assinatura pós-quântica pura padronizada pelo **NIST** (*National Institute of Standards and Technology*, o instituto de padrões dos EUA) (`2.420 bytes`).
+- **Híbrida (ECDSA + Falcon-512):** junta a assinatura clássica com a Falcon-512 (`~731 bytes`).
+- **Híbrida (ECDSA + ML-DSA-44):** junta a assinatura clássica com a ML-DSA-44 (`2.485 bytes`).
+
+Na fase de transição para o mundo quântico, o modo híbrido dá uma segurança dupla: a rede só aceita a transação se as duas assinaturas (a clássica e a pós-quântica) forem válidas ao mesmo tempo.
+
+---
+
+## 🔍 Cada Transação na Prática
+
+### 1. Transação `0x42` — Transferência Pós-Quântica Padrão (`EIP-1559`)
+A `0x42` é como o **"PIX" da rede pós-quântica**: serve para mandar valores ou chamar contratos no dia a dia, com a taxa calculada automaticamente e protegida contra computadores quânticos.
+
+Quando você preenche o destino e o valor, o Snap consulta a rede para calcular o **gas** (a taxa de processamento cobrada pela blockchain), o MetaMask mostra o resumo na tela pedindo o seu OK, e só então o Snap assina e envia. Como assinaturas pós-quânticas ocupam mais espaço que os `65 bytes` da assinatura clássica, o custo base de gas sobe dos tradicionais `21.000` para `46.511` no Falcon-512 ou `82.553` no ML-DSA-44 — o Snap já faz essa conta sozinho.
+
+### 2. Transação `0x41` — Lista de Acesso (*Access List* / `EIP-2930`)
+Sabe quando você separa todos os ingredientes na bancada antes de começar a cozinhar? A transação `0x41` faz isso na blockchain: ela declara logo no começo quais contratos e posições de memória vai usar, deixando a execução mais previsível e econômica.
+
+Antes mesmo de você confirmar na tela, o Snap pergunta à rede quais dados serão tocados, monta essa lista dentro da transação `0x41` para "aquecer" o caminho e assina tudo junto em PQC. Na demonstração, usamos o contrato [`DemoCounter.sol`](DemoCounter.sol), onde cada chamada aumenta um contador e registra esse acesso.
+
+### 3. Transação `0x44` — Delegação de Código (*Code Delegation* / `EIP-7702`)
+Uma conta comum de usuário — chamada de **EOA** (*Externally Owned Account*, ou Conta de Propriedade Externa) — normalmente só sabe assinar e enviar transações simples. A `0x44` funciona como emprestar um "manual de superpoderes" para essa conta: você assina uma autorização apontando para um contrato confiável, e a sua própria conta passa a rodar funções inteligentes (como juntar várias ações em um clique) mantendo o mesmo endereço.
+
+Quando quiser voltar ao normal, basta enviar uma nova transação revogando a delegação. Dá para conferir isso direto na rede: enquanto está delegada, o código da conta começa com `0xef0100` seguido do endereço do contrato; depois de revogar, volta a ficar vazio (`0x`).
+
+### 4. Transação `Blob` — Dados em Massa (`EIP-4844` / tipo `0x03`)
+Imagine que você precisa mandar uma encomenda pesada pelos Correios: em vez de colocar tudo dentro de uma carta registrada caríssima, você anexa um pacote separado que custa bem menos e só fica guardado pelo tempo necessário. É exatamente essa a ideia de um **Blob** (*Binary Large Object*, ou grande objeto binário).
+
+Esse formato ajuda muito as redes de segunda camada (**Layer 2**, redes auxiliares que deixam o Ethereum mais rápido e barato) e sistemas que publicam grandes volumes de dados. Hoje, no PQC-SNAP, você aprova o envio na tela do MetaMask, o Snap assina a operação com segurança e entrega para um **Relayer** (um servidor intermediário), que empacota o blob no formato `0x03` e envia para a rede.
+
+---
+
+## Algoritmos Suportados e Gas Base (Besu PR #55)
 
 | Tipo de Conta | Código DSA | Tamanho Est. da Assinatura | Gas Base (Besu PR #55) | Envelopes Compatíveis |
 | :--- | :--- | :--- | :--- | :--- |
@@ -23,7 +123,7 @@ Com ele é possível derivar contas com **ML-DSA-44**, **Falcon-512**, **Híbrid
 
 ---
 
-## 📋 Pré-requisitos
+## Pré-requisitos
 
 1. **Node.js**: `v18.6.0` ou superior.
 2. **Yarn**: `3.2.1` (habilite via `corepack enable` caso ainda não esteja ativo).
@@ -40,7 +140,7 @@ Com ele é possível derivar contas com **ML-DSA-44**, **Falcon-512**, **Híbrid
 ### 1. Instalar dependências e subir o ambiente local
 
 ```bash
-git clone https://github.com/venturusbr/pqc-snap
+git clone https://github.com/venturusbr/pqc-snap.git
 cd PQC-SNAP
 yarn install
 yarn start
@@ -61,7 +161,7 @@ O comando `yarn start` sobe os dois serviços em paralelo:
 
 ---
 
-## ⚙️ Configuração Inicial da Carteira (dentro do Snap)
+## Configuração Inicial da Carteira (dentro do Snap)
 
 Dentro da Home Page do **PQC Account** no MetaMask Flask:
 
@@ -79,7 +179,7 @@ Dentro da Home Page do **PQC Account** no MetaMask Flask:
 
 ---
 
-## 📜 Contrato de Demonstração (`DemoCounter.sol`)
+## Contrato de Demonstração (`DemoCounter.sol`)
 
 Para apresentações e testes de **Flexible Access List (`0x41`)** e **Flexible Code Delegation (`0x44` / EIP-7702)**, o repositório inclui o contrato mínimo [`DemoCounter.sol`](DemoCounter.sol):
 
@@ -134,7 +234,7 @@ contract DemoCounter {
 
 ---
 
-## 🧪 Passo a Passo para Testar as Transações
+## Passo a Passo para Testar as Transações
 
 ### Teste 1 — Transferência rápida pelo dApp (`http://localhost:8000`)
 
@@ -173,15 +273,15 @@ Dentro do Snap (**📑 5. Contratos, Delegação e Blob**):
 Na mesma aba **📑 5. Contratos, Delegação e Blob**:
 
 1. Garanta que o **Contrato Alvo** está apontando para o endereço do `DemoCounter`.
-2. Em **🛡️ Gerenciar Delegação de Conta**, clique em **🔍 Verificar Bytecode Delegado da Conta** — inicialmente deve retornar `0x` (EOA pura, sem código).
-3. Em **🧬 Transação 0x44 (Flexible Code Delegation / EIP-7702)**, escreva uma nota (ex: `Apresentacao PQC`) e clique em **🧬 Delegar Código & Executar (0x44)**.
+2. Em ** Gerenciar Delegação de Conta**, clique em **🔍 Verificar Bytecode Delegado da Conta** — inicialmente deve retornar `0x` (EOA pura, sem código).
+3. Em ** Transação 0x44 (Flexible Code Delegation / EIP-7702)**, escreva uma nota (ex: `Apresentacao PQC`) e clique em ** Delegar Código & Executar (0x44)**.
 4. Aprove a confirmação no MetaMask Flask. O Snap assina a autorização EIP-7702 com a chave da conta e envia a transação `0x44` chamando `pingDelegation(string)` no endereço da própria EOA.
 5. Ao concluir, clique em **🔍 Verificar Bytecode Delegado da Conta**: o código da EOA no Besu agora começa com `0xef0100` seguido do endereço do `DemoCounter`.
 6. *(Opcional)* Para demonstrar a revogação, clique em **❌ Revogar Delegação (Voltar para EOA 0x)** — o bytecode volta para `0x`.
 
 ### Teste 5 — Inspecionar e comparar tudo nos Logs do Snap
 
-Abra **🕵️ 6. Logs e Inspetor de Transações** no Snap:
+Abra ** 6. Logs e Inspetor de Transações** no Snap:
 
 - Veja o **Comparativo Rápido de Envelopes** com todas as transações executadas na sessão (tanto pelo Snap quanto pelo dApp), comparando lado a lado `Envelope`, `DSA`, tamanho da assinatura (`Sig`), tamanho do RLP final (`RLP`), `Gas Base` vs `Gas Usado` e status do bloco.
 - Selecione qualquer entrada no menu **Entrada do Histórico** para visualizar:
@@ -212,7 +312,7 @@ PQC-SNAP/
 
 ---
 
-## 🛠️ Scripts Disponíveis
+## Scripts Disponíveis
 
 Execute na raiz do repositório:
 
@@ -226,7 +326,7 @@ Execute na raiz do repositório:
 
 ---
 
-## 🔧 Solução de Problemas Comuns
+## Solução de Problemas Comuns
 
 - **Botão "Instalar MetaMask Flask" aparece mesmo com a extensão instalada:** verifique se o MetaMask padrão está ativo no mesmo perfil do navegador e desative-o, recarregando `http://localhost:8000`.
 - **Alterações no código do Snap não aparecem no MetaMask:** rode `yarn build` (ou reinicie `yarn start`) e clique em **Reconectar** no dApp em `http://localhost:8000`.
@@ -235,7 +335,7 @@ Execute na raiz do repositório:
 
 ---
 
-## 📄 Licença
+## Licença
 
 Este projeto possui licença dupla:
 - **MIT-0** ([LICENSE.MIT0](LICENSE.MIT0))
