@@ -17,45 +17,32 @@ O **MetaMask** funciona como uma carteira digital direto no navegador. Em vez de
 
 Hoje, o MetaMask tradicional usa um tipo de assinatura chamada **ECDSA** (*Elliptic Curve Digital Signature Algorithm*, ou Algoritmo de Assinatura Digital de Curva Elíptica) e só entende os formatos comuns de transação do Ethereum (`0x00`, `0x01`, `0x02` e `0x04`). Esse modelo é bem seguro contra computadores comuns, mas um computador quântico grande o bastante no futuro conseguiria quebrar a matemática por trás dele.
 
-Para não precisar construir uma carteira ou um navegador inteiro do zero, usamos um **Snap**: um plugin oficial que roda isolado dentro do **MetaMask Flask** (a versão de testes do MetaMask que libera recursos novos). Com o **PQC-SNAP**, a carteira passa a assinar usando **Criptografia Pós-Quântica (`PQC`)** e também no modo **Híbrido**, que junta a assinatura clássica com a pós-quântica. Tudo isso conversando com o **Hyperledger Besu**, uma plataforma de blockchain corporativa preparada para aceitar esses novos formatos.
+Para não precisar construir uma carteira ou um navegador inteiro do zero, usamos um **Snap**: um plugin oficial que roda isolado dentro do **MetaMask Flask** (a versão de testes do MetaMask que libera recursos novos). Com o **PQC-SNAP**, a carteira passa a assinar usando **Criptografia Pós-Quântica (`PQC`)** e também no modo **Híbrido**, que junta a assinatura clássica com a pós-quântica. Tudo isso conversando com o **Besu**.
 
 ---
 
 ## Arquitetura: Site (dApp), MetaMask e Snap
 
-Para manter a segurança, o trabalho fica dividido em quatro partes:
+Tudo começa no **dApp**, Aplicativo Descentralizado. Ele é só a vitrine na web onde você se conecta com o Metamask e pode consultar o saldo ou iniciar uma transferência. O site nunca vê a sua frase secreta nem as suas chaves.
 
-```mermaid
-flowchart LR
-    A["1. Site (dApp)<br/>Interface web"] -->|Faz pedido| B["2. MetaMask Flask<br/>Ambiente seguro + popups"]
-    B -->|Aciona plugin| C["3. PQC Snap<br/>Guarda frase e assina"]
-    C -->|Envia transação| D["4. Rede Besu<br/>Valida e grava no bloco"]
-```
-
-Tudo começa no **Site (`dApp`)** — sigla para Aplicativo Descentralizado. Ele é só a vitrine na web onde você clica para consultar o saldo ou iniciar uma transferência. O site nunca vê a sua frase secreta nem as suas chaves.
-
-Quem faz a ponte é o **MetaMask Flask**, que funciona como o "sistema operacional" dessa operação: isola o plugin em uma área protegida e abre os avisos na tela para você aprovar ou recusar. O cérebro da carteira é o **PQC Snap**, que guarda a frase secreta cifrada no cofre do MetaMask, cria as chaves na hora certa, monta a transação e faz a assinatura. Por fim, a **Rede Hyperledger Besu** confere se a assinatura pós-quântica é válida e grava tudo no bloco.
-
-Em resumo: o site só faz o pedido; quem guarda o segredo e pede o seu "OK" na tela é o conjunto MetaMask + Snap.
+Quem faz a ponte é o **MetaMask Flask**, que funciona como o "sistema operacional" dessa operação: isola o plugin em uma área protegida e abre os avisos na tela para você aprovar ou recusar. O cérebro da carteira é o **PQC Snap**, que guarda a frase secreta cifrada no cofre do MetaMask, cria as chaves na hora certa, monta a transação e faz a assinatura. Por fim, **Besu** confere se a assinatura pós-quântica é válida e grava tudo no bloco.
 
 ---
 
 ## A Frase de 24 Palavras e o Algoritmo de Grover
 
 ### A frase de recuperação
-Em vez de uma senha curta que a gente esquece ou que alguém pode adivinhar, a carteira gera uma sequência de **24 palavras comuns** seguindo o padrão **BIP-39** (*Bitcoin Improvement Proposal 39*, ou Proposta de Melhoria do Bitcoin nº 39). Pense nela como a chave-mestra de um cofre: se você trocar de computador, basta digitar essas 24 palavras para recuperar todas as suas contas.
+A carteira gera uma sequência de 24 palavras comuns seguindo o padrão **BIP-39** ([Bitcoin Improvement Proposal 39](https://bips.dev/39/)). Pense nela como a chave-mestra de um cofre: se você trocar de computador, basta digitar essas 24 palavras para recuperar todas as suas contas.
 
-Aqui no PQC-SNAP, tomamos dois cuidados extras com essa frase:
-- Só as 24 palavras ficam salvas (e cifradas dentro do MetaMask). As chaves privadas não ficam gravadas nas contas: elas são geradas na memória só na hora de assinar e apagadas logo em seguida.
-- As contas clássicas (`ECDSA`) e as pós-quânticas (`PQC` e `Híbridas`) nascem dessa mesma frase, mas por caminhos totalmente separados. Se um dia a chave clássica for quebrada, a pós-quântica continua protegida.
+No PQC-SNAP, só as 24 palavras ficam salvas. As chaves privadas não ficam gravadas nas contas: elas são geradas na memória só na hora de assinar e apagadas logo em seguida. As contas clássicas (`ECDSA`) e as pós-quânticas (`PQC` e `Híbridas`) nascem dessa mesma frase, mas por caminhos totalmente separados. Se um dia a chave clássica for quebrada, a pós-quântica continua protegida.
 
 ### Por que 24 palavras e não 12?
 É aqui que entra o **Algoritmo de Grover**, uma técnica para computadores quânticos que acelera muito a busca por tentativa e erro. Na prática, ele corta pela metade a força efetiva (medida em bits) de uma chave secreta.
 
 | Tamanho da frase | Segurança hoje (computador comum) | Segurança com Algoritmo de Grover (quântico) | Como fica no futuro |
 | :--- | :--- | :--- | :--- |
-| **12 palavras** | `128 bits` | **`64 bits`** | Fraco (vulnerável a ataques) |
-| **24 palavras** | `256 bits` | **`128 bits`** | **Seguro** (mantém o padrão atual) |
+| 12 palavras | `128 bits` | `64 bits` | Fraco (vulnerável a ataques) |
+| 24 palavras | `256 bits` | `128 bits` | Seguro (mantém o padrão atual) |
 
 Usar 24 palavras dobra a proteção inicial justamente para garantir que, mesmo com computadores quânticos usando o algoritmo de Grover, a carteira continue com os mesmos 128 bits de segurança que usamos hoje.
 
@@ -67,19 +54,19 @@ No Besu PQC, chamamos as transações de **flexíveis** porque o formato delas a
 
 ### As transações suportadas
 
-| Tipo / Envelope | Nome | Origem | O que faz na prática |
+| Tipo | Nome | Origem | O que faz |
 | :--- | :--- | :--- | :--- |
-| **`0x42`** | **Flexible EIP-1559** | *EIP-1559* (taxa dinâmica) | Transferência comum do dia a dia, com taxa calculada automaticamente. |
-| **`0x41`** | **Flexible Access List** | *EIP-2930* (lista de acesso) | Avisa antes quais contratos e dados vai tocar, deixando o custo mais previsível. |
-| **`0x44`** | **Flexible Code Delegation** | *EIP-7702* (delegação de código) | Empresta funções de um contrato inteligente para uma conta comum. |
-| **`Blob` (`0x03`)** | **Blob Transaction** | *EIP-4844* (dados em massa) | Envia pacotes grandes e temporários de dados pagando menos (via *relayer*). |
+| 0x42 | Flexible EIP-1559 | EIP-1559 | Transferência comum do dia a dia. |
+| 0x41 | Flexible Access List | EIP-2930 | Avisa antes quais contratos e dados vai tocar, deixando o custo mais previsível. |
+| 0x44 | Flexible Code Delegation | EIP-7702 | Empresta funções de um contrato inteligente para uma conta comum. |
+| 0x03 | Blob Transaction | EIP-4844 | Envia pacotes grandes e temporários de dados pagando menos (via *relayer*). |
 
-*(**EIP** significa *Ethereum Improvement Proposal*, ou Proposta de Melhoria do Ethereum, que é o catálogo oficial de padrões da rede.)*
+EIP = Ethereum Improvement Proposal
 
 ### As 5 assinaturas disponíveis
 - **ECDSA Clássica (`secp256k1`):** a assinatura tradicional de hoje (`65 bytes`).
 - **Falcon-512:** assinatura pós-quântica pura e bem compacta (`~666 bytes`).
-- **ML-DSA-44:** assinatura pós-quântica pura padronizada pelo **NIST** (*National Institute of Standards and Technology*, o instituto de padrões dos EUA) (`2.420 bytes`).
+- **ML-DSA-44:** assinatura pós-quântica pura padronizada pelo NIST (*National Institute of Standards and Technology*, o instituto de padrões dos EUA) (`2.420 bytes`).
 - **Híbrida (ECDSA + Falcon-512):** junta a assinatura clássica com a Falcon-512 (`~731 bytes`).
 - **Híbrida (ECDSA + ML-DSA-44):** junta a assinatura clássica com a ML-DSA-44 (`2.485 bytes`).
 
@@ -89,31 +76,29 @@ Na fase de transição para o mundo quântico, o modo híbrido dá uma seguranç
 
 ## Cada Transação na Prática
 
-### 1. Transação `0x42` — Transferência Pós-Quântica Padrão (`EIP-1559`)
-A `0x42` é como o **"PIX" da rede pós-quântica**: serve para mandar valores ou chamar contratos no dia a dia, com a taxa calculada automaticamente e protegida contra computadores quânticos.
+### 1. Transação `0x42` — Transferência Pós-Quântica (base [EIP-1559](https://eips.ethereum.org/EIPS/eip-1559))
+Serve para mandar valores ou chamar contratos no dia a dia, com a taxa calculada automaticamente e protegida contra computadores quânticos.
 
 Quando você preenche o destino e o valor, o Snap consulta a rede para calcular o **gas** (a taxa de processamento cobrada pela blockchain), o MetaMask mostra o resumo na tela pedindo o seu OK, e só então o Snap assina e envia. Como assinaturas pós-quânticas ocupam mais espaço que os `65 bytes` da assinatura clássica, o custo base de gas sobe dos tradicionais `21.000` para `46.511` no Falcon-512 ou `82.553` no ML-DSA-44 — o Snap já faz essa conta sozinho.
 
-### 2. Transação `0x41` — Lista de Acesso (*Access List* / `EIP-2930`)
-Sabe quando você separa todos os ingredientes na bancada antes de começar a cozinhar? A transação `0x41` faz isso na blockchain: ela declara logo no começo quais contratos e posições de memória vai usar, deixando a execução mais previsível e econômica.
+### 2. Transação `0x41` — Lista de Acesso (base [EIP-2930](https://eips.ethereum.org/EIPS/eip-2930))
+Ela declara logo no começo quais contratos e posições de memória vai usar, deixando a execução mais previsível e econômica.
 
 Antes mesmo de você confirmar na tela, o Snap pergunta à rede quais dados serão tocados, monta essa lista dentro da transação `0x41` para "aquecer" o caminho e assina tudo junto em PQC. Na demonstração, usamos o contrato [`DemoCounter.sol`](DemoCounter.sol), onde cada chamada aumenta um contador e registra esse acesso.
 
-### 3. Transação `0x44` — Delegação de Código (*Code Delegation* / `EIP-7702`)
+### 3. Transação `0x44` — Delegação de Código (base [EIP-7702](https://eips.ethereum.org/EIPS/eip-7702))
 Uma conta comum de usuário — chamada de **EOA** (*Externally Owned Account*, ou Conta de Propriedade Externa) — normalmente só sabe assinar e enviar transações simples. A `0x44` funciona como emprestar um "manual de superpoderes" para essa conta: você assina uma autorização apontando para um contrato confiável, e a sua própria conta passa a rodar funções inteligentes (como juntar várias ações em um clique) mantendo o mesmo endereço.
 
 Quando quiser voltar ao normal, basta enviar uma nova transação revogando a delegação. Dá para conferir isso direto na rede: enquanto está delegada, o código da conta começa com `0xef0100` seguido do endereço do contrato; depois de revogar, volta a ficar vazio (`0x`).
 
-### 4. Transação `Blob` — Dados em Massa (`EIP-4844` / tipo `0x03`)
-Imagine que você precisa mandar uma encomenda pesada pelos Correios: em vez de colocar tudo dentro de uma carta registrada caríssima, você anexa um pacote separado que custa bem menos e só fica guardado pelo tempo necessário. É exatamente essa a ideia de um **Blob** (*Binary Large Object*, ou grande objeto binário).
-
-Esse formato ajuda muito as redes de segunda camada (**Layer 2**, redes auxiliares que deixam o Ethereum mais rápido e barato) e sistemas que publicam grandes volumes de dados. Hoje, no PQC-SNAP, você aprova o envio na tela do MetaMask, o Snap assina a operação com segurança e entrega para um **Relayer** (um servidor intermediário), que empacota o blob no formato `0x03` e envia para a rede.
+### 4. Transação `Blob` — Dados em Massa (base [EIP-4844](https://eips.ethereum.org/EIPS/eip-4844))
+Usa **Blob** (*Binary Large Object*, ou grande objeto binário). Esse formato ajuda muito as redes de segunda camada (**Layer 2**, redes auxiliares que deixam o Ethereum mais rápido e barato) e sistemas que publicam grandes volumes de dados. Hoje, no PQC-SNAP, você aprova o envio na tela do MetaMask, o Snap assina a operação com segurança e entrega para um **Relayer** (um servidor intermediário), que empacota o blob no formato `0x03` e envia para a rede.
 
 ---
 
-## Algoritmos Suportados e Gas Base (Besu PR #55)
+## Algoritmos Suportados e Gas Base
 
-| Tipo de Conta | Código DSA | Tamanho Est. da Assinatura | Gas Base (Besu PR #55) | Envelopes Compatíveis |
+| Tipo de Conta | Código DSA | Tamanho Est. da Assinatura | Gas Base | Envelopes Compatíveis |
 | :--- | :--- | :--- | :--- | :--- |
 | **ECDSA Clássica (BIP-44)** | `0x0010` (`SECP256K1`) | `65 B` | `21.000` | `0x00`, `0x01`, `0x02` |
 | **Falcon-512 Pura** | `0x0040` (`FALCON512`) | `~666 B` | `46.511` | `0x41`, `0x42`, `0x44` |
